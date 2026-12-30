@@ -5,8 +5,8 @@ import { spawn } from 'node:child_process';
 import { chromium } from '@playwright/test';
 
 if (!process.env.GOOGLE_SHEETS_WEBHOOK_URL || !process.env.GOOGLE_SHEETS_WEBHOOK_SECRET) throw new Error('Faltam URL ou segredo do webhook em .env.local');
-const base = 'http://localhost:4190';
-const server = spawn('node', ['scripts/start-standalone.mjs'], { env: { ...process.env, PORT: '4190', NEXT_PUBLIC_SITE_URL: base, NEXT_PUBLIC_META_PIXEL_ID: '', META_CAPI_ACCESS_TOKEN: '' }, stdio: ['ignore', 'ignore', 'inherit'] });
+const base = 'http://localhost:4191';
+const server = spawn('node', ['scripts/start-standalone.mjs'], { env: { ...process.env, PORT: '4191', NEXT_PUBLIC_SITE_URL: base, NEXT_PUBLIC_META_PIXEL_ID: '', META_CAPI_ACCESS_TOKEN: '' }, stdio: ['ignore', 'ignore', 'inherit'] });
 const phone = `849900${String(Date.now()).slice(-5)}`;
 const handle = `teste.ficticio.${phone.slice(-5)}`;
 let browser;
