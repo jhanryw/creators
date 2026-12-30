@@ -1,6 +1,6 @@
 /**
  * Santtorini Creators — webhook de candidaturas (Google Apps Script, Web App).
- * Propriedades do script obrigatórias: WEBHOOK_SECRET e SPREADSHEET_ID.
+ * Primeira vez: execute configurar() no editor (autoriza e gera o segredo).
  * Implantar: Implantar > Nova implantação > App da Web > Executar como: eu; Acesso: qualquer pessoa.
  * O acesso é protegido por assinatura HMAC; o segredo nunca trafega.
  */
@@ -10,6 +10,17 @@ var FIELDS = ['leadId', 'createdAt', 'name', 'whatsapp', 'instagram', 'portfolio
   'adult', 'contactConsent', 'policyVersion', 'origin', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term',
   'campaign_id', 'adset_id', 'ad_id', 'adCity', 'status', 'notes'];
 var MAX_SKEW_MS = 5 * 60 * 1000;
+
+/** Execute uma vez no editor. Grava o ID da planilha e gera o segredo (não sai do Google). */
+function configurar() {
+  var props = PropertiesService.getScriptProperties();
+  props.setProperty('SPREADSHEET_ID', SpreadsheetApp.getActiveSpreadsheet().getId());
+  if (!props.getProperty('WEBHOOK_SECRET')) {
+    props.setProperty('WEBHOOK_SECRET', (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, ''));
+  }
+  Logger.log('SEGREDO DO WEBHOOK (copie só a linha de baixo):');
+  Logger.log(props.getProperty('WEBHOOK_SECRET'));
+}
 
 function doPost(e) {
   try {
@@ -93,6 +104,7 @@ function store_(ss, lead) {
   });
   if (last + 1 > sheet.getMaxRows()) sheet.insertRowAfter(sheet.getMaxRows());
   sheet.getRange(last + 1, 1, 1, row.length).setValues([row]);
+  sheet.getRange(last + 1, 26).setValue(lead.marketingConsent === 'Sim' ? 'Sim' : 'Não');
   SpreadsheetApp.flush();
   // Confirma a persistência relendo o ID gravado.
   if (sheet.getRange(last + 1, 1).getValue() !== lead.leadId) return { ok: false, error: 'not_persisted' };

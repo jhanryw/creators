@@ -52,8 +52,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ c
           </div>
           <div className="hero-copy">
             <h1 id="titulo" data-long={headline.length > 56}>{headline}</h1>
-            <p>A Santtorini está selecionando criadoras de conteúdo do Nordeste para campanhas e parcerias em 2027.</p>
+            <p>A Santtorini, moda íntima de Natal, está selecionando criadoras do Nordeste para parcerias em 2027.</p>
             <a className="button" href="#candidatura">Quero me candidatar</a>
+            <p className="hero-note">Não precisa ter muitos seguidores · leva menos de 1 min</p>
           </div>
           <div className="hero-cutout" aria-hidden="true">
             <Image src="/images/recorte-vermelho.webp" alt="" width={528} height={1269} sizes="(min-width: 900px) 240px, 1px" />
@@ -71,16 +72,16 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ c
           <p className="lead">A Santtorini é uma marca de moda íntima feminina: calcinhas, conjuntos, lingerie e pijamas, na loja física e no digital. Conforto, beleza e autoestima com preço que cabe na vida real.</p>
           <div className="collage">
             <figure className="c1">
-              <Image src="/images/equipe-balcao.webp" alt="Equipe da Santtorini no balcão da loja" width={900} height={1198} sizes="(min-width: 900px) 30vw, 58vw" />
-              <figcaption>a nossa loja</figcaption>
+              <Image src="/images/ensaio-azul.webp" alt="Ensaio com conjunto de renda azul-marinho Santtorini" width={900} height={1350} sizes="(min-width: 900px) 30vw, 58vw" />
+              <figcaption>na pele</figcaption>
             </figure>
             <figure className="c2">
               <Image src="/images/renda-pingente.webp" alt="Detalhe de renda com pingente" width={800} height={1066} sizes="(min-width: 900px) 22vw, 42vw" />
               <figcaption>no detalhe</figcaption>
             </figure>
             <figure className="c3">
-              <Image src="/images/bastidor-loja.webp" alt="Bastidor na loja da Santtorini" width={1200} height={901} sizes="(min-width: 900px) 38vw, 92vw" />
-              <figcaption>bastidores</figcaption>
+              <Image src="/images/ensaio-top.webp" alt="Top de renda vermelha Santtorini" width={1200} height={784} sizes="(min-width: 900px) 38vw, 92vw" />
+              <figcaption>na renda</figcaption>
             </figure>
             <figure className="c4">
               <Image src="/images/ensaio-vermelho.webp" alt="Ensaio com conjunto vermelho Santtorini" width={800} height={1065} sizes="(min-width: 900px) 24vw, 50vw" />

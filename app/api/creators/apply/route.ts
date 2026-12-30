@@ -78,6 +78,7 @@ export async function POST(req: Request) {
     adset_id: sheetSafe(at.adset_id),
     ad_id: sheetSafe(at.ad_id),
     adCity: market ? market.market.name : '',
+    marketingConsent: a.marketingConsent ? 'Sim' : 'Não',
   };
 
   const cfg = serverConfig();

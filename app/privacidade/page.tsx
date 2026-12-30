@@ -29,7 +29,7 @@ export default async function Privacidade() {
         <h2>Para que usamos</h2>
         <p>Para avaliar candidaturas, entrar em contato sobre parcerias (com base no seu consentimento) e medir o resultado das nossas divulgações.</p>
         <h2>Com quem compartilhamos</h2>
-        <p>Os cadastros ficam em planilha de acesso restrito no Google Workspace. Se você aceitar os cookies, a Meta recebe eventos de navegação e conversão; o telefone, a cidade e o estado são enviados em formato criptografado (hash). Esses fornecedores podem processar dados fora do Brasil. Não vendemos seus dados.</p>
+        <p>Os cadastros ficam em planilha de acesso restrito no Google Workspace. Se você aceitar os cookies, a Meta recebe eventos de navegação e conversão; o telefone, a cidade e o estado são enviados em formato criptografado (hash). Com os cookies aceitos, o Pixel da Meta também pode ler e criptografar dados que você digita no formulário, como telefone e nome, para associar o acesso à sua conta. Se você recusar, nada disso é enviado. Esses fornecedores podem processar dados fora do Brasil. Não vendemos seus dados.</p>
         <h2>Por quanto tempo</h2>
         <p>Enquanto o cadastro for útil ao programa de creators, ou até você pedir a exclusão.</p>
         <h2>Seus direitos</h2>

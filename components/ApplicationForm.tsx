@@ -1,9 +1,10 @@
 'use client';
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { flushSync } from 'react-dom';
 import { STATES } from '@/lib/cities';
 import { CONVERSION_KEY, hasConsent, readAttribution, readCookie, store } from '@/lib/tracking/client';
-import { applicationSchema, FOLLOWER_RANGES } from '@/lib/validation/application';
+import { FOLLOWER_RANGES } from '@/lib/validation/options';
 import { maskWhatsapp, normalizeInstagram } from '@/lib/validation/normalize';
 
 const DRAFT = 'sc_draft';
@@ -65,8 +66,8 @@ export function ApplicationForm() {
   }
 
   function showErrors(next: Errors) {
-    setErrors(next);
-    requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-invalid="true"] input, [data-invalid="true"] select')?.focus());
+    flushSync(() => setErrors(next)); // aplica antes de focar, inclusive após o await
+    document.querySelector<HTMLElement>('[data-invalid="true"] input, [data-invalid="true"] select')?.focus();
   }
 
   async function submit(e: FormEvent) {
@@ -83,14 +84,16 @@ export function ApplicationForm() {
       marketingConsent: hasConsent(),
       attribution: { ...readAttribution(), ...(hasConsent() ? { fbp: readCookie('_fbp'), ...(readCookie('_fbc') ? { fbc: readCookie('_fbc') } : {}) } : {}) },
     };
-    const check = applicationSchema.safeParse(payload);
-    if (!check.success) {
+    inFlight.current = true;
+    // Zod só é baixado aqui; se falhar (rede), o servidor valida do mesmo jeito.
+    const check = await import('@/lib/validation/application').then((m) => m.applicationSchema.safeParse(payload), () => null);
+    if (check && !check.success) {
+      inFlight.current = false;
       const next: Errors = {};
       for (const i of check.error.issues) next[i.path[0] as keyof Values] ??= i.message;
       return showErrors(next);
     }
 
-    inFlight.current = true;
     setSending(true);
     try {
       const res = await fetch('/api/creators/apply', {

@@ -25,7 +25,8 @@ test('grava, neutraliza fórmula e cria a linha de gestão', async ({ request })
   expect(row[7]).toBe('Natal'); // cidade informada
   expect(row[16]).toBe(`'=HYPERLINK("x")`);
   expect(row[22]).toBe('Recife'); // cidade do anúncio não substitui a informada
-  expect(row[23]).toBeUndefined(); // Status é fórmula da planilha
+  expect(row[23]).toBeFalsy(); // Status é fórmula da planilha
+  expect(row[25]).toBe('Não'); // sem consentimento de medição
   const mine = ops.filter((r: string[]) => r[0] === data.submissionId);
   expect(mine).toHaveLength(1);
   expect(mine[0][12]).toBe('Nova candidatura'); // coluna M
@@ -69,4 +70,9 @@ test('validação, honeypot, origem e rate limit', async ({ request }) => {
 test('Apps Script recusa assinatura inválida', async ({ request }) => {
   const res = await request.post('http://localhost:4599/exec', { data: JSON.stringify({ timestamp: String(Date.now()), data: '{}', signature: 'x' }) });
   expect(await res.json()).toEqual({ ok: false, error: 'unauthorized' });
+});
+
+test('QualifiedLead exige assinatura', async ({ request }) => {
+  const res = await request.post('/api/creators/qualified', { data: { timestamp: String(Date.now()), data: '{}', signature: 'x' } });
+  expect(res.status()).toBe(401);
 });

@@ -14,7 +14,7 @@ export default async function Obrigado() {
     <main className="thanks">
       <a href="/" aria-label="Voltar ao início"><Logo width={190} /></a>
       <div className="polaroid">
-        <Image src="/images/equipe-balcao.webp" alt="Equipe da Santtorini na loja" width={900} height={1198} sizes="220px" preload />
+        <Image src="/images/retrato-azul.webp" alt="Modelo em ensaio da Santtorini" width={900} height={675} sizes="220px" preload />
         <span>até já ✦</span>
       </div>
       <h1>Adoramos conhecer você!</h1>

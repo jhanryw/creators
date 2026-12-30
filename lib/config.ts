@@ -25,4 +25,4 @@ export function serverConfig() {
   };
 }
 
-export const PRIVACY_POLICY_VERSION = '2026-12-30';
+export const PRIVACY_POLICY_VERSION = '2026-12-30.2';
