@@ -10,7 +10,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
     "test": "playwright test",
     "cities": "node scripts/fetch-cities.mjs",
     "webhook:secret": "node scripts/webhook-secret.mjs",
