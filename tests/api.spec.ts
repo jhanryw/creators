@@ -1,11 +1,12 @@
-import { randomUUID } from 'node:crypto';
+import { createHmac, randomUUID } from 'node:crypto';
 import { expect, test, type APIRequestContext } from '@playwright/test';
+import { createFakeGas, SECRET } from './support/fake-gas.mjs';
 
 let ipSeq = 0;
 const nextIp = () => `10.1.0.${++ipSeq}`;
 const lead = (over: Record<string, unknown> = {}) => ({
-  submissionId: randomUUID(), name: 'TESTE Fictícia Api', whatsapp: '(84) 99000-0001', instagram: '@teste.ficticio.api',
-  state: 'RN', city: 'Natal', followers: 'Até 1.000', affiliate: 'Não', adult: true, contactConsent: true, elapsedMs: 9000,
+  submissionId: randomUUID(), name: 'TESTE Fictícia Api', whatsapp: '(84) 99000-0001', platform: 'Instagram', instagram: '@teste.ficticio.api', instagramFollowers: 'Até 1 mil',
+  state: 'RN', city: 'Natal', affiliate: 'Não', adult: true, elapsedMs: 9000,
   attribution: { utm_source: 'ig', utm_campaign: '=HYPERLINK("x")', cidade: 'recife' }, ...over,
 });
 const send = (request: APIRequestContext, data: unknown, ip = nextIp()) =>
@@ -40,6 +41,46 @@ test('retry com o mesmo ID e duplicado por WhatsApp não criam linha', async ({ 
   const dup = await send(request, lead({ whatsapp: '+55 84 99000-0002', instagram: '@outro.perfil' }));
   expect(await dup.json()).toEqual({ ok: true, conversion: null });
   expect((await rows(request)).leads.length).toBe(before);
+});
+
+test('só TikTok, só Instagram e as duas redes, sem valores residuais', async ({ request }) => {
+  const tt = lead({ whatsapp: '(84) 99000-0010', platform: 'TikTok', instagram: '@residuo', instagramFollowers: '10 a 30 mil', tiktok: 'https://www.tiktok.com/@Teste.TT', tiktokFollowers: '5 a 10 mil' });
+  const tt2 = lead({ whatsapp: '(84) 99000-0011', platform: 'TikTok', instagram: undefined, instagramFollowers: undefined, tiktok: '@teste.tt2', tiktokFollowers: 'Até 1 mil' });
+  const both = lead({ whatsapp: '(84) 99000-0012', platform: 'Instagram e TikTok', instagram: '@teste.duas', instagramFollowers: '1 a 5 mil', tiktok: '@teste.duas', tiktokFollowers: '30 a 50 mil' });
+  for (const data of [tt, tt2, both]) {
+    expect((await (await send(request, data)).json()).conversion).toEqual({ eventId: data.submissionId });
+  }
+  const { leads } = await rows(request);
+  const row = (id: string) => leads.find((r: string[]) => r[0] === id);
+  // E, I, L, AA..AD
+  const pick = (r: string[]) => [r[4] ?? '', r[8], r[11], r[26], r[27] ?? '', r[28] ?? '', r[29] ?? ''];
+  expect(pick(row(tt.submissionId))).toEqual(['', '5 a 10 mil', 'Não solicitado', 'TikTok', '', "'@teste.tt", '5 a 10 mil']);
+  expect(row(tt2.submissionId)).toBeTruthy(); // Instagram vazio não vira duplicado
+  expect(pick(row(both.submissionId))).toEqual(["'@teste.duas", '30 a 50 mil', 'Não solicitado', 'Instagram e TikTok', '1 a 5 mil', "'@teste.duas", '30 a 50 mil']);
+  const dup = await send(request, lead({ whatsapp: '(84) 99000-0013', platform: 'TikTok', tiktok: '@TESTE.TT', tiktokFollowers: 'Até 1 mil' }));
+  expect((await dup.json()).conversion).toBeNull();
+});
+
+test('cada rede exige só os próprios campos', async ({ request }) => {
+  const fields = async (over: Record<string, unknown>) => Object.keys((await (await send(request, lead({ instagram: undefined, instagramFollowers: undefined, ...over }))).json()).fields).sort();
+  expect(await fields({ platform: 'TikTok' })).toEqual(['tiktok', 'tiktokFollowers']);
+  expect(await fields({ platform: 'Instagram' })).toEqual(['instagram', 'instagramFollowers']);
+  expect(await fields({ platform: 'Instagram e TikTok' })).toEqual(['instagram', 'instagramFollowers', 'tiktok', 'tiktokFollowers']);
+  expect(await fields({ platform: '' })).toEqual(['platform']);
+});
+
+test('Apps Script ainda aceita o formato anterior do site', async () => {
+  const gas = createFakeGas();
+  const post = (data: object) => {
+    const json = JSON.stringify(data);
+    const timestamp = String(Date.now());
+    const signature = createHmac('sha256', SECRET).update(`${timestamp}.${json}`).digest('base64');
+    return JSON.parse(gas.post(JSON.stringify({ timestamp, data: json, signature })));
+  };
+  const old = { leadId: randomUUID(), name: 'TESTE Antigo', whatsapp: "'+5584990000099", instagram: "'@antigo", followers: 'Até 1.000', adult: 'Sim', contactConsent: 'Sim' };
+  expect(post(old).status).toBe('created');
+  expect(gas.sheets.Candidaturas.rows[1]![26]).toBe('Instagram');
+  expect(post({ ...old, leadId: randomUUID(), contactConsent: '' }).error).toBe('invalid_payload');
 });
 
 test('falha do webhook não vira sucesso (500 e 200 sem confirmação)', async ({ request }) => {

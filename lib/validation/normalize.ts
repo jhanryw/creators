@@ -43,3 +43,15 @@ export function normalizeInstagram(input: string): string | null {
   if (handle.startsWith('.') || handle.endsWith('.') || handle.includes('..')) return null;
   return `@${handle}`;
 }
+
+/** Aceita "@user", "user" ou a URL do perfil. Retorna "@user" em minúsculas ou null. */
+export function normalizeTiktok(input: string): string | null {
+  const handle = input
+    .trim()
+    .replace(/^(https?:\/\/)?(www\.)?tiktok\.com\//i, '')
+    .replace(/[/?#].*$/, '')
+    .replace(/^@+/, '')
+    .toLowerCase();
+  if (!/^[a-z0-9._]{2,24}$/.test(handle) || handle.endsWith('.')) return null;
+  return `@${handle}`;
+}

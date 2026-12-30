@@ -9,6 +9,10 @@ var OPS_SHEET = 'Gestão de Creators';
 var FIELDS = ['leadId', 'createdAt', 'name', 'whatsapp', 'instagram', 'portfolio', 'state', 'city', 'followers', 'affiliate',
   'adult', 'contactConsent', 'policyVersion', 'origin', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term',
   'campaign_id', 'adset_id', 'ad_id', 'adCity', 'status', 'notes'];
+// Colunas acrescentadas depois; "consentimento de medição" é a 26ª (Z).
+var SOCIAL_FIELDS = ['platform', 'instagramFollowers', 'tiktok', 'tiktokFollowers'];
+var SOCIAL_COL = 27; // AA
+var PLATFORMS = ['Instagram', 'TikTok', 'Instagram e TikTok'];
 var MAX_SKEW_MS = 5 * 60 * 1000;
 
 /** Execute uma vez no editor. Grava o ID da planilha e gera o segredo (não sai do Google). */
@@ -30,7 +34,7 @@ function doPost(e) {
     var body = JSON.parse(e.postData.contents);
     if (!verify_(body, secret)) return reply_({ ok: false, error: 'unauthorized' });
 
-    var lead = JSON.parse(body.data);
+    var lead = upgrade_(JSON.parse(body.data));
     if (!valid_(lead)) return reply_({ ok: false, error: 'invalid_payload' });
 
     var lock = LockService.getScriptLock();
@@ -57,9 +61,33 @@ function verify_(body, secret) {
   return diff === 0;
 }
 
+/** Aceita o formato anterior do site (só Instagram, com autorização marcada) durante a troca de versão. */
+function upgrade_(l) {
+  if (l && !l.platform) {
+    if (l.contactConsent !== 'Sim') return null;
+    l.platform = 'Instagram';
+    l.instagramFollowers = l.followers;
+    l.tiktok = '';
+    l.tiktokFollowers = '';
+  }
+  return l;
+}
+
 function valid_(l) {
-  return !!l && /^[0-9a-f-]{36}$/i.test(l.leadId) && typeof l.name === 'string' && l.name.length > 2 &&
-    /^'?\+55\d{10,11}$/.test(l.whatsapp) && /^'?@[a-z0-9._]{1,30}$/.test(l.instagram) && l.adult === 'Sim' && l.contactConsent === 'Sim';
+  if (!l || !/^[0-9a-f-]{36}$/i.test(l.leadId) || typeof l.name !== 'string' || l.name.length <= 2) return false;
+  if (!/^'?\+55\d{10,11}$/.test(l.whatsapp) || l.adult !== 'Sim' || PLATFORMS.indexOf(l.platform) < 0) return false;
+  return handleOk_(l.instagram, l.platform !== 'TikTok', 30) && handleOk_(l.tiktok, l.platform !== 'Instagram', 24);
+}
+
+/** Obrigatório quando a rede foi escolhida; vazio quando não foi. */
+function handleOk_(value, wanted, max) {
+  var s = String(value || '').replace(/^'/, '');
+  if (!wanted) return s === '';
+  return new RegExp('^@[a-z0-9._]{1,' + max + '}$').test(s);
+}
+
+function handleKey_(v) {
+  return String(v || '').replace(/^'/, '').toLowerCase();
 }
 
 function safe_(v) {
@@ -80,8 +108,10 @@ function store_(ss, lead) {
   var last = lastIdRow_(sheet);
   if (last > 1) {
     var rows = sheet.getRange(2, 1, last - 1, 5).getValues(); // ID, data, nome, whatsapp, instagram
+    var tiktoks = sheet.getRange(2, SOCIAL_COL + SOCIAL_FIELDS.indexOf('tiktok'), last - 1, 1).getValues();
     var phone = phoneKey_(lead.whatsapp);
-    var insta = String(lead.instagram).replace(/^'/, '').toLowerCase();
+    var insta = handleKey_(lead.instagram);
+    var tiktok = handleKey_(lead.tiktok);
     for (var i = 0; i < rows.length; i++) {
       if (rows[i][0] === lead.leadId) {
         ensureOps_(ss, lead.leadId); // completa uma gravação interrompida
@@ -89,7 +119,8 @@ function store_(ss, lead) {
       }
     }
     for (var j = 0; j < rows.length; j++) {
-      if (phoneKey_(rows[j][3]) === phone || String(rows[j][4]).replace(/^'/, '').toLowerCase() === insta) {
+      // Perfil vazio nunca conta como igual.
+      if (phoneKey_(rows[j][3]) === phone || (insta && handleKey_(rows[j][4]) === insta) || (tiktok && handleKey_(tiktoks[j][0]) === tiktok)) {
         sheet.getRange(j + 2, FIELDS.indexOf('notes') + 1)
           .setValue('Nova tentativa de cadastro em ' + now_());
         ensureOps_(ss, rows[j][0]);
@@ -105,6 +136,8 @@ function store_(ss, lead) {
   if (last + 1 > sheet.getMaxRows()) sheet.insertRowAfter(sheet.getMaxRows());
   sheet.getRange(last + 1, 1, 1, row.length).setValues([row]);
   sheet.getRange(last + 1, 26).setValue(lead.marketingConsent === 'Sim' ? 'Sim' : 'Não');
+  sheet.getRange(last + 1, SOCIAL_COL, 1, SOCIAL_FIELDS.length)
+    .setValues([SOCIAL_FIELDS.map(function (f) { return safe_(lead[f]); })]);
   SpreadsheetApp.flush();
   // Confirma a persistência relendo o ID gravado.
   if (sheet.getRange(last + 1, 1).getValue() !== lead.leadId) return { ok: false, error: 'not_persisted' };

@@ -4,13 +4,13 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { STATES } from '@/lib/cities';
 import { CONVERSION_KEY, hasConsent, readAttribution, readCookie, store } from '@/lib/tracking/client';
-import { FOLLOWER_RANGES } from '@/lib/validation/options';
-import { maskWhatsapp, normalizeInstagram } from '@/lib/validation/normalize';
+import { FOLLOWER_RANGES, PLATFORMS, usesInstagram, usesTiktok } from '@/lib/validation/options';
+import { maskWhatsapp, normalizeInstagram, normalizeTiktok } from '@/lib/validation/normalize';
 
 const DRAFT = 'sc_draft';
 const ID = 'sc_submission';
 const EMPTY = {
-  name: '', whatsapp: '', instagram: '', portfolio: '', state: '', city: '', followers: '', affiliate: '', adult: false, contactConsent: false, empresa: '',
+  name: '', whatsapp: '', platform: '', instagram: '', instagramFollowers: '', tiktok: '', tiktokFollowers: '', state: '', city: '', affiliate: '', adult: false, empresa: '',
 };
 type Values = typeof EMPTY;
 type Errors = Partial<Record<keyof Values, string>>;
@@ -77,8 +77,12 @@ export function ApplicationForm() {
 
     const submissionId = store.get('sessionStorage', ID) || uuid();
     store.set('sessionStorage', ID, submissionId);
+    // Só vão os campos das redes escolhidas: nada que tenha ficado de uma seleção anterior.
+    const { instagram, instagramFollowers, tiktok, tiktokFollowers, ...rest } = v;
     const payload = {
-      ...v,
+      ...rest,
+      ...(usesInstagram(v.platform) ? { instagram, instagramFollowers } : {}),
+      ...(usesTiktok(v.platform) ? { tiktok, tiktokFollowers } : {}),
       submissionId,
       elapsedMs: startedAt.current ? Date.now() - startedAt.current : 0,
       marketingConsent: hasConsent(),
@@ -86,7 +90,7 @@ export function ApplicationForm() {
     };
     inFlight.current = true;
     // Zod só é baixado aqui; se falhar (rede), o servidor valida do mesmo jeito.
-    const check = await import('@/lib/validation/application').then((m) => m.applicationSchema.safeParse(payload), () => null);
+    const check = await import('@/lib/validation/application').then((m) => m.parseApplication(payload), () => null);
     if (check && !check.success) {
       inFlight.current = false;
       const next: Errors = {};
@@ -124,6 +128,27 @@ export function ApplicationForm() {
   const a11y = (key: keyof Values) => ({ 'aria-invalid': Boolean(errors[key]), 'aria-describedby': errors[key] ? `erro-${key}` : undefined });
   const error = (key: keyof Values) => errors[key] && <p className="field-error" id={`erro-${key}`}>{errors[key]}</p>;
 
+  const network = (at: 'instagram' | 'tiktok', ranges: 'instagramFollowers' | 'tiktokFollowers', label: string, normalize: (s: string) => string | null) => (
+    <>
+      <div className="field" {...field(at)}>
+        <label htmlFor={at}>Seu {label} (@)</label>
+        <input id={at} name={at} autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="@seuperfil" maxLength={120}
+          value={v[at]} onChange={(e) => set(at, e.target.value)}
+          onBlur={() => { const n = normalize(v[at]); if (n) set(at, n); }} {...a11y(at)} />
+        {error(at)}
+      </div>
+      <fieldset className="field" {...field(ranges)}>
+        <legend>Quantos seguidores você tem no {label}?</legend>
+        <div className="chips">
+          {FOLLOWER_RANGES.map((r) => (
+            <label key={r}><input type="radio" name={ranges} checked={v[ranges] === r} onChange={() => set(ranges, r)} {...a11y(ranges)} /><span>{r}</span></label>
+          ))}
+        </div>
+        {error(ranges)}
+      </fieldset>
+    </>
+  );
+
   return (
     <form className="form" onSubmit={submit} noValidate>
       <div className="field" {...field('name')}>
@@ -136,13 +161,6 @@ export function ApplicationForm() {
         <input id="whatsapp" name="whatsapp" type="tel" inputMode="numeric" autoComplete="tel-national" placeholder="(84) 99999-9999"
           value={v.whatsapp} onChange={(e) => set('whatsapp', maskWhatsapp(e.target.value))} {...a11y('whatsapp')} />
         {error('whatsapp')}
-      </div>
-      <div className="field" {...field('instagram')}>
-        <label htmlFor="instagram">Instagram</label>
-        <input id="instagram" name="instagram" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="@seuperfil" maxLength={120}
-          value={v.instagram} onChange={(e) => set('instagram', e.target.value)}
-          onBlur={() => { const n = normalizeInstagram(v.instagram); if (n) set('instagram', n); }} {...a11y('instagram')} />
-        {error('instagram')}
       </div>
       <div className="row">
         <div className="field" {...field('state')}>
@@ -163,15 +181,17 @@ export function ApplicationForm() {
           {cityError && <p className="field-error">Não carregou. <button type="button" onClick={() => setRetry((n) => n + 1)}>Tentar de novo</button></p>}
         </div>
       </div>
-      <fieldset className="field" {...field('followers')}>
-        <legend>Quantos seguidores você tem?</legend>
+      <fieldset className="field" {...field('platform')}>
+        <legend>Em quais redes sociais você cria conteúdo?</legend>
         <div className="chips">
-          {FOLLOWER_RANGES.map((r) => (
-            <label key={r}><input type="radio" name="followers" checked={v.followers === r} onChange={() => set('followers', r)} /><span>{r}</span></label>
+          {PLATFORMS.map((p) => (
+            <label key={p}><input type="radio" name="platform" checked={v.platform === p} onChange={() => set('platform', p)} {...a11y('platform')} /><span>{p}</span></label>
           ))}
         </div>
-        {error('followers')}
+        {error('platform')}
       </fieldset>
+      {usesInstagram(v.platform) && network('instagram', 'instagramFollowers', 'Instagram', normalizeInstagram)}
+      {usesTiktok(v.platform) && network('tiktok', 'tiktokFollowers', 'TikTok', normalizeTiktok)}
       <fieldset className="field" {...field('affiliate')}>
         <legend>Já trabalhou como afiliada?</legend>
         <div className="chips">
@@ -181,13 +201,6 @@ export function ApplicationForm() {
         </div>
         {error('affiliate')}
       </fieldset>
-      <details className="optional">
-        <summary>TikTok ou portfólio UGC (opcional)</summary>
-        <div className="field">
-          <label htmlFor="portfolio">Link ou @</label>
-          <input id="portfolio" name="portfolio" autoCapitalize="none" maxLength={200} value={v.portfolio} onChange={(e) => set('portfolio', e.target.value)} />
-        </div>
-      </details>
       <div className="trap" aria-hidden="true">
         <label htmlFor="empresa">Empresa</label>
         <input id="empresa" name="empresa" tabIndex={-1} autoComplete="off" value={v.empresa} onChange={(e) => set('empresa', e.target.value)} />
@@ -196,16 +209,9 @@ export function ApplicationForm() {
         <label><input type="checkbox" checked={v.adult} onChange={(e) => set('adult', e.target.checked)} {...a11y('adult')} /><span>Tenho 18 anos ou mais.</span></label>
         {error('adult')}
       </div>
-      <div className="field check" {...field('contactConsent')}>
-        <label>
-          <input type="checkbox" checked={v.contactConsent} onChange={(e) => set('contactConsent', e.target.checked)} {...a11y('contactConsent')} />
-          <span>Autorizo a Santtorini a usar estes dados para avaliar meu perfil e falar comigo, conforme a <a href="/privacidade" target="_blank">política de privacidade</a>.</span>
-        </label>
-        {error('contactConsent')}
-      </div>
       <p className="form-failure" role="alert">{failure}</p>
       <button className="button submit" type="submit" disabled={sending || !ready}>{sending ? 'Enviando…' : 'Enviar minha candidatura'}</button>
-      <p className="fine">Enviar não garante seleção, produtos ou pagamento.</p>
+      <p className="fine privacy-note">Ao enviar, você declara estar ciente da <a href="/privacidade" target="_blank">Política de Privacidade</a>.</p>
     </form>
   );
 }

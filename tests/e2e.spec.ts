@@ -16,13 +16,13 @@ const leadEvents = (page: Page) => page.evaluate(() => JSON.parse(sessionStorage
 async function fill(page: Page, suffix: string) {
   await page.getByLabel('Nome completo').fill('TESTE Fictícia Navegador');
   await page.getByLabel('WhatsApp com DDD').pressSequentially(`849910000${suffix}`);
-  await page.getByLabel('Instagram', { exact: true }).fill(`@teste.e2e.${suffix}`);
+  await page.getByRole('radio', { name: 'Instagram', exact: true }).check();
+  await page.getByLabel('Seu Instagram (@)').fill(`@teste.e2e.${suffix}`);
   await page.getByLabel('Estado').selectOption('PE');
   await page.getByLabel('Cidade', { exact: true }).selectOption('Recife');
-  await page.getByRole('radio', { name: '1.001 a 5.000' }).check();
+  await page.getByRole('radio', { name: '1 a 5 mil' }).check();
   await page.getByRole('group', { name: 'Já trabalhou como afiliada?' }).getByRole('radio', { name: 'Não' }).check();
   await page.getByRole('checkbox', { name: 'Tenho 18 anos ou mais.' }).check();
-  await page.getByRole('checkbox', { name: /Autorizo a Santtorini/ }).check();
   await page.waitForTimeout(2600); // tempo mínimo antispam
 }
 
@@ -34,7 +34,7 @@ test('candidatura completa: grava, mostra obrigado e dispara Lead uma vez', asyn
   await expect(page.getByLabel('WhatsApp com DDD')).toHaveValue('(84) 99100-0011');
   await page.getByRole('button', { name: 'Enviar minha candidatura' }).dblclick();
   await expect(page).toHaveURL(/\/obrigado$/);
-  await expect(page.getByRole('heading', { name: 'Adoramos conhecer você!' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'O começo de algo lindo.' })).toBeVisible();
   await expect.poll(async () => (await leadEvents(page)).length).toBe(1);
   const { leads } = await rows(page);
   const mine = leads.filter((r: string[]) => r[4] === "'@teste.e2e.11");
@@ -44,6 +44,29 @@ test('candidatura completa: grava, mostra obrigado e dispara Lead uma vez', asyn
   await page.reload();
   await page.waitForTimeout(600);
   expect(await leadEvents(page)).toHaveLength(1); // refresh não gera nova conversão
+});
+
+test('campos seguem a rede escolhida e TikTok sozinho envia', async ({ page }) => {
+  await stubPixel(page);
+  await page.goto('/');
+  await fill(page, '33');
+  await expect(page.getByLabel('Seu TikTok (@)')).toHaveCount(0);
+  await page.getByRole('radio', { name: 'Instagram e TikTok' }).check();
+  await expect(page.getByLabel('Seu Instagram (@)')).toBeVisible();
+  await expect(page.getByLabel('Seu TikTok (@)')).toBeVisible();
+  await page.getByRole('radio', { name: 'TikTok', exact: true }).check();
+  await expect(page.getByLabel('Seu Instagram (@)')).toHaveCount(0);
+  await page.getByLabel('Seu TikTok (@)').fill('@teste.e2e.tt');
+  await page.getByRole('group', { name: 'Quantos seguidores você tem no TikTok?' }).getByRole('radio', { name: '10 a 30 mil' }).check();
+  const sent = page.waitForRequest('**/api/creators/apply');
+  await page.getByRole('button', { name: 'Enviar minha candidatura' }).click();
+  const body = (await sent).postDataJSON();
+  expect(Object.keys(body)).not.toContain('instagram');
+  expect(Object.keys(body)).not.toContain('instagramFollowers');
+  await expect(page).toHaveURL(/\/obrigado$/);
+  await expect.poll(async () => (await leadEvents(page)).length).toBe(1);
+  await expect(page.getByRole('link', { name: 'Conheça nosso Instagram' })).toHaveAttribute('href', 'https://www.instagram.com/santtorini.co/');
+  await expect(page.getByRole('link', { name: 'Conheça a Santtorini' })).toHaveAttribute('href', 'https://santtorini.com');
 });
 
 test('acesso direto a /obrigado não gera Lead', async ({ page }) => {

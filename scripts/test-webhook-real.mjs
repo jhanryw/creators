@@ -9,6 +9,8 @@ const base = 'http://localhost:4191';
 const server = spawn('node', ['scripts/start-standalone.mjs'], { env: { ...process.env, PORT: '4191', NEXT_PUBLIC_SITE_URL: base, NEXT_PUBLIC_META_PIXEL_ID: '', META_CAPI_ACCESS_TOKEN: '' }, stdio: ['ignore', 'ignore', 'inherit'] });
 const phone = `849900${String(Date.now()).slice(-5)}`;
 const handle = `teste.ficticio.${phone.slice(-5)}`;
+// PLATFORM="TikTok" | "Instagram" | "Instagram e TikTok"
+const platform = process.env.PLATFORM || 'Instagram';
 let browser;
 try {
   for (let i = 0; i < 40; i++) { if (await fetch(`${base}/api/health`).then((r) => r.ok, () => false)) break; await new Promise((r) => setTimeout(r, 250)); }
@@ -17,13 +19,19 @@ try {
   await page.goto(`${base}/?cidade=recife&utm_source=teste&utm_campaign=validacao`);
   await page.getByLabel('Nome completo').fill('TESTE Ficticia Webhook');
   await page.getByLabel('WhatsApp com DDD').pressSequentially(phone);
-  await page.getByLabel('Instagram', { exact: true }).fill(`@${handle}`);
+  await page.getByRole('radio', { name: platform, exact: true }).check();
+  if (platform !== 'TikTok') {
+    await page.getByLabel('Seu Instagram (@)').fill(`@${handle}`);
+    await page.getByRole('group', { name: /no Instagram/ }).getByRole('radio', { name: '1 a 5 mil' }).check();
+  }
+  if (platform !== 'Instagram') {
+    await page.getByLabel('Seu TikTok (@)').fill(`@${handle}`);
+    await page.getByRole('group', { name: /no TikTok/ }).getByRole('radio', { name: '5 a 10 mil' }).check();
+  }
   await page.getByLabel('Estado').selectOption('PE');
   await page.getByLabel('Cidade', { exact: true }).selectOption('Recife');
-  await page.getByRole('radio', { name: '1.001 a 5.000' }).check();
-  await page.getByRole('radio', { name: 'Sim' }).check();
+  await page.getByRole('group', { name: 'Já trabalhou como afiliada?' }).getByRole('radio', { name: 'Sim' }).check();
   await page.getByRole('checkbox', { name: 'Tenho 18 anos ou mais.' }).check();
-  await page.getByRole('checkbox', { name: /Autorizo/ }).check();
   await page.waitForTimeout(2700);
   const sent = page.waitForRequest((r) => r.url().endsWith('/api/creators/apply'));
   await page.getByRole('button', { name: 'Enviar minha candidatura' }).click();

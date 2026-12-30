@@ -5,7 +5,8 @@ import { PRIVACY_POLICY_VERSION, serverConfig, siteConfig } from '@/lib/config';
 import { clientIp, rateLimit } from '@/lib/security/rate-limit';
 import { sheetSafe } from '@/lib/security/sanitize';
 import { sendCapi } from '@/lib/tracking/capi';
-import { applicationSchema } from '@/lib/validation/application';
+import { parseApplication } from '@/lib/validation/application';
+import { FOLLOWER_RANGES } from '@/lib/validation/options';
 import { storeLead, StorageError } from '@/lib/webhook/send';
 
 export const dynamic = 'force-dynamic';
@@ -13,6 +14,9 @@ const MAX_BODY = 8_000;
 
 const fail = (status: number, message: string, extra: object = {}) =>
   NextResponse.json({ ok: false, message, ...extra }, { status });
+
+const largest = (...values: (string | undefined)[]) =>
+  FOLLOWER_RANGES[Math.max(...values.map((v) => FOLLOWER_RANGES.findIndex((r) => r === v)))] ?? '';
 
 export async function POST(req: Request) {
   const site = siteConfig();
@@ -39,7 +43,7 @@ export async function POST(req: Request) {
   let json: unknown;
   try { json = JSON.parse(raw); } catch { return fail(400, 'Não entendemos o envio.'); }
 
-  const parsed = applicationSchema.safeParse(json);
+  const parsed = parseApplication(json);
   if (!parsed.success) {
     const fields: Record<string, string> = {};
     for (const issue of parsed.error.issues) fields[String(issue.path[0])] ??= issue.message;
@@ -59,14 +63,20 @@ export async function POST(req: Request) {
     leadId: a.submissionId,
     name: sheetSafe(a.name),
     whatsapp: sheetSafe(a.whatsapp),
-    instagram: sheetSafe(a.instagram),
-    portfolio: sheetSafe(a.portfolio),
+    platform: a.platform,
+    instagram: sheetSafe(a.instagram ?? ''),
+    instagramFollowers: a.instagramFollowers ?? '',
+    tiktok: sheetSafe(a.tiktok ?? ''),
+    tiktokFollowers: a.tiktokFollowers ?? '',
+    portfolio: '',
     state: a.state,
     city: sheetSafe(a.city),
-    followers: a.followers,
+    // Maior faixa entre as redes: quem cria só no TikTok não fica sem número.
+    followers: largest(a.instagramFollowers, a.tiktokFollowers),
     affiliate: a.affiliate,
     adult: 'Sim',
-    contactConsent: 'Sim',
+    // Não há consentimento para o contato: a base é o art. 7º, V, da LGPD (ver /privacidade).
+    contactConsent: 'Não solicitado',
     policyVersion: PRIVACY_POLICY_VERSION,
     origin: sheetSafe(at.origem) || (at.utm_source ? 'anúncio' : 'direto'),
     utm_source: sheetSafe(at.utm_source),
